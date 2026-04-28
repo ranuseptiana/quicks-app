@@ -4,7 +4,7 @@ A frontend application for Quicks, featuring Messaging and To Do List tools.
 
 ## 🚀 Live Demo
 
-[View Live Demo](https://your-netlify-url.netlify.app)
+[View Live Demo](https://quickswebs.netlify.app/)
 
 ## 🛠️ Tech Stack
 
