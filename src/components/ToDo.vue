@@ -4,9 +4,7 @@
       <div class="task-dropdown">
         <button class="task-btn my-task-btn" @click="toggleDropdown">
           My Tasks
-          <span class="dropdown-arrow" :class="{ rotated: showDropdown }"
-            >▼</span
-          >
+          <span class="dropdown-arrow" :class="{ rotated: showDropdown }">▼</span>
         </button>
         <div v-if="showDropdown" class="dropdown-menu">
           <button class="dropdown-item" @click="selectCategory('personal')">
@@ -17,427 +15,57 @@
           </button>
         </div>
       </div>
-      <button class="task-btn new-task-btn" @click="showNewTaskForm = true">
+      <button class="task-btn new-task-btn" @click="makeNewTask">
         New Tasks
       </button>
     </div>
 
     <div class="task-list">
+      <!-- General Tasks -->
       <div v-if="!selectedCategory" class="category-section">
-        <div
+        <TaskItem
           v-for="task in generalTasks"
           :key="'g-' + task.id"
-          class="task-wrapper"
-        >
-          <div class="task-item" @click="toggleTaskDetail(task.id)">
-            <input type="checkbox" v-model="task.completed" @click.stop />
-            <input
-              v-if="task.isNew"
-              v-model="task.title"
-              placeholder="Type Task Title"
-              class="new-task-title-input"
-            />
-
-            <span v-else :class="{ done: task.completed }" class="task-title">
-              {{ task.title }}
-            </span>
-            <div class="task-right">
-              <div class="task-date-wrapper">
-                <span class="task-date">{{ task.date }}</span>
-                <svg
-                  class="task-arrow"
-                  :class="{ rotated: openTaskId === task.id }"
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M6 9L12 15L18 9"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-              <div class="task-menu-wrapper">
-                <button
-                  class="task-menu-btn"
-                  @click.stop="showDeleteMenu(task.id, $event)"
-                >
-                  ⋮
-                </button>
-                <div
-                  v-if="taskToDelete === task.id"
-                  class="delete-popup"
-                  @click.stop
-                >
-                  <div class="delete-popup-content">
-                    <p>Delete this task?</p>
-                    <div class="delete-popup-buttons">
-                      <button class="cancel-delete-btn" @click="cancelDelete">
-                        Cancel
-                      </button>
-                      <button
-                        class="confirm-delete-btn"
-                        @click="confirmDeleteTask"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="openTaskId === task.id" class="task-detail">
-            <div class="detail-row">
-              <div class="detail-icon">
-                <i class="bi bi-clock"></i>
-              </div>
-              <div class="detail-date-box">
-                <span class="detail-date-text">
-                  {{ task.detailDate || task.date }}
-                </span>
-                <i
-                  :ref="
-                    (el) =>
-                      setDatePickerRef(
-                        el,
-                        task.id,
-                        task.detailDate || task.date,
-                      )
-                  "
-                  class="bi bi-calendar date-calendar-icon"
-                ></i>
-              </div>
-            </div>
-
-            <div class="detail-row note-row">
-              <div
-                class="detail-icon edit-icon"
-                :class="{
-                  'has-note': task.note && task.note !== 'No Description',
-                  'no-note': !task.note || task.note === 'No Description',
-                }"
-              >
-                <i class="bi bi-pencil"></i>
-              </div>
-              <div class="detail-note-content">
-                <textarea
-                  v-if="editingNoteId === task.id"
-                  v-model="editingNoteText"
-                  class="note-edit-input"
-                  @blur="saveNote(task.id)"
-                  @keyup.escape="cancelEditNote"
-                  rows="2"
-                ></textarea>
-                <span
-                  v-else
-                  class="detail-value editable-note"
-                  @click="startEditNote(task.id, task.note)"
-                >
-                  {{ task.note || "No additional notes" }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="selectedCategory === 'personal'" class="category-section">
-        <h4 class="category-title">Personal Errands</h4>
-        <div
-          v-for="task in personalTasks"
-          :key="'p-' + task.id"
-          class="task-wrapper"
-        >
-          <div class="task-item" @click="toggleTaskDetail(task.id)">
-            <input type="checkbox" v-model="task.completed" @click.stop />
-            <span :class="{ done: task.completed }" class="task-title">{{
-              task.title
-            }}</span>
-            <div class="task-right">
-              <div class="task-date-wrapper">
-                <span class="task-date">{{ task.date }}</span>
-                <span
-                  class="task-arrow"
-                  :class="{ rotated: openTaskId === task.id }"
-                  >▼</span
-                >
-              </div>
-              <div class="task-menu-wrapper">
-                <button
-                  class="task-menu-btn"
-                  @click.stop="showDeleteMenu(task.id, $event)"
-                >
-                  ⋮
-                </button>
-                <div
-                  v-if="taskToDelete === task.id"
-                  class="delete-popup"
-                  @click.stop
-                >
-                  <div class="delete-popup-content">
-                    <p>Delete this task?</p>
-                    <div class="delete-popup-buttons">
-                      <button class="cancel-delete-btn" @click="cancelDelete">
-                        Cancel
-                      </button>
-                      <button
-                        class="confirm-delete-btn"
-                        @click="confirmDeleteTask"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-if="openTaskId === task.id" class="task-detail">
-            <div class="detail-row">
-              <span class="detail-label">Date:</span>
-              <span class="detail-value">{{
-                task.detailDate || task.date
-              }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">Note:</span>
-              <textarea
-                v-if="editingNoteId === task.id"
-                v-model="editingNoteText"
-                class="note-edit-input"
-                @blur="saveNote(task.id)"
-                @keyup.escape="cancelEditNote"
-                rows="2"
-              ></textarea>
-              <span
-                v-else
-                class="detail-value editable-note"
-                @click="startEditNote(task.id, task.note)"
-                >{{ task.note || "No additional notes" }}</span
-              >
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="selectedCategory === 'urgent'" class="category-section">
-        <h4 class="category-title">Urgent Todo</h4>
-        <div
-          v-for="task in urgentTasks"
-          :key="'u-' + task.id"
-          class="task-wrapper"
-        >
-          <div class="task-item" @click="toggleTaskDetail(task.id)">
-            <input type="checkbox" v-model="task.completed" @click.stop />
-            <span :class="{ done: task.completed }" class="task-title">{{
-              task.title
-            }}</span>
-            <div class="task-right">
-              <div class="task-date-wrapper">
-                <span class="task-date">{{ task.date }}</span>
-                <svg
-                  class="task-arrow"
-                  :class="{ rotated: openTaskId === task.id }"
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M6 9L12 15L18 9"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-              <div class="task-menu-wrapper">
-                <button
-                  class="task-menu-btn"
-                  @click.stop="showDeleteMenu(task.id, $event)"
-                >
-                  ⋮
-                </button>
-                <div
-                  v-if="taskToDelete === task.id"
-                  class="delete-popup"
-                  @click.stop
-                >
-                  <div class="delete-popup-content">
-                    <p>Delete this task?</p>
-                    <div class="delete-popup-buttons">
-                      <button class="cancel-delete-btn" @click="cancelDelete">
-                        Cancel
-                      </button>
-                      <button
-                        class="confirm-delete-btn"
-                        @click="confirmDeleteTask"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="newTasksList && newTasksList.length > 0">
-        <h4 class="category-title">New Tasks</h4>
-
-        <div
-          v-for="task in newTasksList"
-          :key="'n-' + task.id"
-          class="task-wrapper"
-        >
-          <div class="task-item" @click="toggleTaskDetail(task.id)">
-            <input type="checkbox" v-model="task.completed" @click.stop />
-            <span :class="{ done: task.completed }" class="task-title">{{
-              task.title
-            }}</span>
-
-            <div class="task-right">
-              <div class="task-date-wrapper">
-                <span class="task-date">{{ task.date }}</span>
-                <svg
-                  class="task-arrow"
-                  :class="{ rotated: openTaskId === task.id }"
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M6 9L12 15L18 9"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-
-              <div class="task-menu-wrapper">
-                <button
-                  class="task-menu-btn"
-                  @click.stop="showDeleteMenu(task.id, $event)"
-                >
-                  ⋮
-                </button>
-                <div
-                  v-if="taskToDelete === task.id"
-                  class="delete-popup"
-                  @click.stop
-                >
-                  <div class="delete-popup-content">
-                    <p>Delete this task?</p>
-                    <div class="delete-popup-buttons">
-                      <button class="cancel-delete-btn" @click="cancelDelete">
-                        Cancel
-                      </button>
-                      <button
-                        class="confirm-delete-btn"
-                        @click="confirmDeleteTask"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-     
-          <div v-if="openTaskId === task.id" class="task-detail">
-            <div class="detail-row">
-              <div class="detail-icon">
-                <i class="bi bi-clock"></i>
-              </div>
-              <div class="detail-date-box">
-                <span class="detail-date-text">{{
-                  task.detailDate || "Set Date"
-                }}</span>
-                <i
-                  :ref="(el) => setDatePickerRef(el, task.id, task.detailDate)"
-                  class="bi bi-calendar date-calendar-icon"
-                ></i>
-              </div>
-            </div>
-
-            <div class="detail-row note-row">
-              <div class="detail-icon edit-icon no-note">
-                <i class="bi bi-pencil"></i>
-              </div>
-              <div class="detail-note-content">
-                <textarea
-                  v-if="editingNoteId === task.id"
-                  v-model="editingNoteText"
-                  class="note-edit-input"
-                  @blur="saveNote(task.id)"
-                  rows="2"
-                ></textarea>
-                <span
-                  v-else
-                  class="detail-value editable-note"
-                  @click="startEditNote(task.id, task.note)"
-                >
-                  {{ task.note || "No Description" }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="showNewTaskForm" class="new-task-form">
-      <div class="new-task-form-header">
-        <h4>Add New Task</h4>
-        <button class="close-form-btn" @click="cancelNewTask">✕</button>
-      </div>
-
-      <div class="detail-row">
-        <input
-          v-model="newTaskTitle"
-          placeholder="Type task title..."
-          class="form-input-clean"
+          :task="task"
+          mode="view"
+          @delete="handleDeleteGeneralTask"
+          @update="handleUpdateTask"
         />
       </div>
 
-      <div class="detail-row">
-        <div class="detail-icon">
-          <i class="bi bi-clock"></i>
-        </div>
-        <input type="date" v-model="newTaskDate" class="form-date-clean" />
+      <!-- Personal Tasks -->
+      <div v-if="selectedCategory === 'personal'" class="category-section">
+        <h4 class="category-title">Personal Errands</h4>
+        <TaskItem
+          v-for="task in personalTasks"
+          :key="'p-' + task.id"
+          :task="task"
+          mode="view"
+          @delete="handleDeletePersonalTask"
+          @update="handleUpdatePersonalTask"
+        />
       </div>
 
-      <div class="detail-row note-row">
-        <div class="detail-icon edit-icon no-note">
-          <i class="bi bi-pencil"></i>
-        </div>
-        <textarea
-          v-model="newTaskNote"
-          placeholder="No Description"
-          class="form-textarea-clean"
-          rows="2"
-        ></textarea>
+      <!-- Urgent Tasks -->
+      <div v-if="selectedCategory === 'urgent'" class="category-section">
+        <h4 class="category-title">Urgent Todo</h4>
+        <TaskItem
+          v-for="task in urgentTasks"
+          :key="'u-' + task.id"
+          :task="task"
+          mode="view"
+          @delete="handleDeleteUrgentTask"
+          @update="handleUpdateUrgentTask"
+        />
       </div>
 
-      <div class="form-buttons">
-        <button class="add-btn" @click="addNewTask">Add Task</button>
-      </div>
+      <!-- New task -->
+      <TaskItem
+        v-if="isCreatingNewTask"
+        :task="createNewTask"
+        mode="create"
+        @save="saveNewTask"
+      />
     </div>
   </div>
 </template>
@@ -446,21 +74,212 @@
 import { ref, onMounted, onBeforeUnmount, nextTick } from "vue";
 import flatpickr from "flatpickr";
 import "flatpickr/dist/flatpickr.min.css";
+import TaskItem from "./TaskItem.vue";
 
+// State variables
 const showDropdown = ref(false);
 const selectedCategory = ref(null);
+const isLoading = ref(false);
+const fetchError = ref(null);
+
+const editingNoteId = ref(null);
+const editingNoteText = ref("");
+const taskToDelete = ref(null);
+const openTaskId = ref(null);
+const newTasksList = ref([]);
+
+// Flatpickr refs for new task form
+const datePickers = {};
+const newTaskDateRef = ref(null);
 const showNewTaskForm = ref(false);
 const newTaskTitle = ref("");
 const newTaskNote = ref("");
 const newTaskDate = ref("");
-const openTaskId = ref(null);
-const editingNoteId = ref(null);
-const editingNoteText = ref("");
-const taskToDelete = ref(null);
-const isLoading = ref(false);
-const fetchError = ref(null);
-let nextTaskId = Date.now();
 
+// Handlers for task updates and deletions
+const handleDeleteGeneralTask = (id) => {
+  generalTasks.value = generalTasks.value.filter((t) => t.id !== id);
+};
+
+const handleUpdateTask = ({ id, field, value }) => {
+  const task = generalTasks.value.find(t => t.id === id);
+  if (task) {
+    if (field === 'note') task.note = value;
+    if (field === 'date') {
+      task.detailDate = value;
+      task.date = value;
+    }
+  }
+};
+
+const handleDeletePersonalTask = (id) => {
+  personalTasks.value = personalTasks.value.filter((t) => t.id !== id);
+};
+
+const handleUpdatePersonalTask = ({ id, field, value }) => {
+  const task = personalTasks.value.find((t) => t.id === id);
+  if (task) {
+    if (field === "note") {
+      task.note = value;
+    } else if (field === "date") {
+      task.detailDate = value;
+      task.date = value;
+    }
+  }
+};
+
+const handleDeleteUrgentTask = (id) => {
+  urgentTasks.value = urgentTasks.value.filter((t) => t.id !== id);
+};
+
+const handleUpdateUrgentTask = ({ id, field, value }) => {
+  const task = urgentTasks.value.find((t) => t.id === id);
+  if (task) {
+    if (field === "note") {
+      task.note = value;
+    } else if (field === "date") {
+      task.detailDate = value;
+      task.date = value;
+    }
+  }
+};
+
+const isCreatingNewTask = ref(false);
+
+const createNewTask = ref({
+  id: null,
+  title: "",
+  completed: false,
+  date: "",
+  detailDate: "",
+  note: "",
+  isNew: true, 
+});
+
+const makeNewTask = () => {
+  if (isCreatingNewTask.value) {
+    isCreatingNewTask.value = false;
+    createNewTask.value = { title: "" };
+    return;
+  }
+
+  isCreatingNewTask.value = true;
+  const now = new Date();
+  const formattedDate = now.toISOString().split("T")[0];
+  const displayDate = now.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+  createNewTask.value = {
+    id: `temp-${Date.now()}`,
+    title: "",
+    completed: false,
+    date: "",
+    detailDate: "",
+    note: "",
+    isNew: true,
+  };
+};
+
+const saveNewTask = (newTask) => {
+  if (!newTask) {
+  isCreatingNewTask.value = false;
+  return;
+}
+
+  if (!newTask.title || newTask.title.trim() === "") {
+    isCreatingNewTask.value = false;
+    return;
+  }
+  
+  generalTasks.value.push({
+    id: Date.now(),
+    title: newTask.title,
+    completed: newTask.completed || false,
+    date: newTask.date || "",
+    detailDate: newTask.detailDate || "",
+    note: newTask.note || ""
+  });
+  
+  isCreatingNewTask.value = false;
+  createNewTask.value = { title: "" };
+};
+
+const cancelCreateNewTask = () => {
+  isCreatingNewTask.value = false;
+  createNewTask.value = { title: "" };
+};
+
+// API functions
+const fetchTodos = async () => {
+  isLoading.value = true;
+  fetchError.value = null;
+
+  try {
+    const response = await fetch(
+      "https://jsonplaceholder.typicode.com/todos?_limit=10",
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    generalTasks.value = data.map((todo) => ({
+      id: todo.id,
+      title: todo.title,
+      completed: todo.completed,
+      date: new Date().toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }),
+      note: todo.title,
+      detailDate: new Date().toISOString().split("T")[0],
+    }));
+  } catch (err) {
+    console.error("Failed to fetch todos:", err);
+    fetchError.value = err.message;
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const addNewTaskToAPI = async (taskData) => {
+  try {
+    const response = await fetch("https://jsonplaceholder.typicode.com/todos", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        title: taskData.title,
+        completed: false,
+        userId: 1,
+      }),
+    });
+
+    const newTodo = await response.json();
+
+    return {
+      id: newTodo.id,
+      title: taskData.title,
+      completed: false,
+      date: taskData.displayDate,
+      note: taskData.note || "",
+      detailDate: taskData.formattedDate,
+    };
+  } catch (err) {
+    console.error("POST failed:", err);
+    return null;
+  }
+};
+// End of API functions
+
+// Dummy data for Personal and Urgent categories
 const generalTasks = ref([
   {
     id: 1,
@@ -529,41 +348,6 @@ const generalTasks = ref([
   },
 ]);
 
-const fetchTodos = async () => {
-  isLoading.value = true;
-  fetchError.value = null;
-
-  try {
-    const response = await fetch(
-      "https://jsonplaceholder.typicode.com/todos?_limit=10",
-    );
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    generalTasks.value = data.map((todo) => ({
-      id: todo.id,
-      title: todo.title,
-      completed: todo.completed,
-      date: new Date().toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      }),
-      note: todo.title, 
-      detailDate: new Date().toISOString().split("T")[0],
-    }));
-  } catch (err) {
-    console.error("Failed to fetch todos:", err);
-    fetchError.value = err.message;
-  } finally {
-    isLoading.value = false;
-  }
-};
-
 const personalTasks = ref([
   {
     id: 1,
@@ -585,18 +369,23 @@ const urgentTasks = ref([
     detailDate: "15/06/2021",
   },
 ]);
+// End of dummy data
 
-const newTasksList = ref([]);
+const openDatePicker = (taskId) => {
+  const instance = datePickers[taskId];
+  if (instance) {
+    instance.open();
+  }
+};
 
+// Initialize flatpickr for date inputs
 const setDatePickerRef = (el, taskId, currentDate) => {
   if (!el) return;
-  if (el._flatpickr) return;
+  if (datePickers[taskId]) return;
 
-  flatpickr(el, {
+  datePickers[taskId] = flatpickr(el, {
     dateFormat: "d/m/Y",
     defaultDate: parseDate(currentDate),
-    position: "auto",
-
     onChange: (_, dateStr) => {
       updateTaskDate(taskId, dateStr);
     },
@@ -615,7 +404,14 @@ const parseDate = (dateStr) => {
 
   return new Date(dateStr);
 };
+// End of flatpickr initialization
 
+const selectCategory = (category) => {
+  selectedCategory.value = category;
+  showDropdown.value = false;
+};
+
+// Functions for updating task date
 const updateTaskDate = (taskId, newDateStr) => {
   const updateDate = (task) => {
     if (task.id === taskId) {
@@ -632,234 +428,6 @@ const updateTaskDate = (taskId, newDateStr) => {
   if (!found) newTasksList.value.some(updateDate);
 };
 
-const toggleTaskDetail = (taskId) => {
-  openTaskId.value = openTaskId.value === taskId ? null : taskId;
-};
-
-const toggleDropdown = () => {
-  showDropdown.value = !showDropdown.value;
-};
-
-const selectCategory = (category) => {
-  selectedCategory.value = category;
-  showDropdown.value = false;
-};
-
-const addNewTaskToAPI = async (taskData) => {
-  try {
-    const response = await fetch("https://jsonplaceholder.typicode.com/todos", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        title: taskData.title,
-        completed: false,
-        userId: 1,
-      }),
-    });
-
-    const newTodo = await response.json();
-
-    return {
-      id: newTodo.id,
-      title: taskData.title,
-      completed: false,
-      date: taskData.displayDate,
-      note: taskData.note || "",
-      detailDate: taskData.formattedDate,
-    };
-  } catch (err) {
-    console.error("POST failed:", err);
-    return null;
-  }
-};
-
-const addNewTask = async () => {
-  if (newTaskTitle.value.trim() === "") {
-    alert("Please enter task title");
-    return;
-  }
-
-  let formattedDate = newTaskDate.value;
-  let displayDate = formattedDate;
-
-  if (formattedDate) {
-    const [year, month, day] = formattedDate.split("-");
-    displayDate = `${day}/${month}/${year}`;
-  } else {
-    const now = new Date();
-    displayDate = now.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-    formattedDate = now.toISOString().split("T")[0];
-  }
-
-  const newTaskFromAPI = await addNewTaskToAPI({
-    title: newTaskTitle.value,
-    displayDate: displayDate,
-    formattedDate: formattedDate,
-    note: newTaskNote.value || "",
-  });
-
-  if (newTaskFromAPI) {
-    newTasksList.value.push({
-      id: newTaskFromAPI.id,
-      title: newTaskTitle.value,
-      completed: false,
-      date: displayDate,
-      detailDate: formattedDate || displayDate,
-      note: newTaskNote.value || "",
-    });
-  } else {
-    newTasksList.value.push({
-      id: nextTaskId++,
-      title: newTaskTitle.value,
-      completed: false,
-      date: displayDate,
-      detailDate: formattedDate || displayDate,
-      note: newTaskNote.value || "",
-    });
-  }
-
-  newTaskTitle.value = "";
-  newTaskNote.value = "";
-  newTaskDate.value = "";
-  showNewTaskForm.value = false;
-};
-
-const patchTaskInAPI = async (taskId, updates) => {
-  try {
-    const response = await fetch(
-      `https://jsonplaceholder.typicode.com/todos/${taskId}`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(updates),
-      },
-    );
-
-    return await response.json();
-  } catch (err) {
-    console.error("PATCH failed:", err);
-    return null;
-  }
-};
-
-const deleteTaskFromAPI = async (taskId) => {
-  try {
-    const response = await fetch(
-      `https://jsonplaceholder.typicode.com/todos/${taskId}`,
-      {
-        method: "DELETE",
-      },
-    );
-
-    return response.ok;
-  } catch (err) {
-    console.error("DELETE failed:", err);
-    return false;
-  }
-};
-
-const cancelNewTask = () => {
-  newTaskTitle.value = "";
-  newTaskNote.value = "";
-  newTaskDate.value = "";
-  showNewTaskForm.value = false;
-};
-
-const startEditNote = async (taskId, currentNote) => {
-  editingNoteId.value = taskId;
-  editingNoteText.value = currentNote || "";
-
-  await nextTick();
-  const textarea = document.querySelector(".note-edit-input");
-  textarea?.focus();
-};
-
-const saveNote = async (taskId) => {
-  const updateTaskNote = (task) => {
-    if (task.id === taskId) {
-      task.note = editingNoteText.value;
-      return true;
-    }
-    return false;
-  };
-
-  let found = generalTasks.value.some(updateTaskNote);
-  if (!found) found = personalTasks.value.some(updateTaskNote);
-  if (!found) found = urgentTasks.value.some(updateTaskNote);
-  if (!found) newTasksList.value.some(updateTaskNote);
-
-  if (taskId <= 200) {
-    await patchTaskInAPI(taskId, { title: editingNoteText.value });
-  }
-
-  editingNoteId.value = null;
-  editingNoteText.value = "";
-};
-
-const cancelEditNote = () => {
-  editingNoteId.value = null;
-  editingNoteText.value = "";
-};
-
-const showDeleteMenu = (taskId, event) => {
-  event.stopPropagation();
-  taskToDelete.value = taskId;
-};
-
-const confirmDeleteTask = async () => {
-  if (confirm("Are you sure you want to delete this task?")) {
-    let found = false;
-
-    let index = generalTasks.value.findIndex(
-      (t) => t.id === taskToDelete.value,
-    );
-    if (index !== -1) {
-      const deleted = await deleteTaskFromAPI(taskToDelete.value);
-      if (deleted || true) {
-        generalTasks.value.splice(index, 1);
-      }
-      found = true;
-    }
-
-    if (!found) {
-      index = personalTasks.value.findIndex((t) => t.id === taskToDelete.value);
-      if (index !== -1) {
-        personalTasks.value.splice(index, 1);
-        found = true;
-      }
-    }
-
-    if (!found) {
-      index = urgentTasks.value.findIndex((t) => t.id === taskToDelete.value);
-      if (index !== -1) {
-        urgentTasks.value.splice(index, 1);
-        found = true;
-      }
-    }
-
-    if (!found) {
-      index = newTasksList.value.findIndex((t) => t.id === taskToDelete.value);
-      if (index !== -1) {
-        newTasksList.value.splice(index, 1);
-        found = true;
-      }
-    }
-
-    taskToDelete.value = null;
-  }
-};
-
-const cancelDelete = () => {
-  taskToDelete.value = null;
-};
-
 const handleClickOutside = (event) => {
   if (!event.target.closest(".task-dropdown")) {
     showDropdown.value = false;
@@ -867,6 +435,14 @@ const handleClickOutside = (event) => {
   if (!event.target.closest(".task-menu-wrapper")) {
     taskToDelete.value = null;
   }
+};
+
+const toggleTaskDetail = (taskId) => {
+  openTaskId.value = openTaskId.value === taskId ? null : taskId;
+};
+
+const toggleDropdown = () => {
+  showDropdown.value = !showDropdown.value;
 };
 
 onMounted(() => {
@@ -884,7 +460,6 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 24px;
   border-bottom: 1px solid #e9ecef;
   padding-bottom: 12px;
   position: relative;
@@ -975,9 +550,9 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid #e9ecef;
 }
 
-.category-section {
+/* .category-section {
   margin-bottom: 24px;
-}
+} */
 
 .task-list {
   display: flex;
@@ -1005,6 +580,7 @@ onBeforeUnmount(() => {
   height: 18px;
   cursor: pointer;
   flex-shrink: 0;
+  accent-color: #adb5bd;
 }
 
 .task-title {
@@ -1092,14 +668,6 @@ onBeforeUnmount(() => {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.task-item input {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  flex-shrink: 0;
-  accent-color: #adb5bd;
 }
 
 .new-task-title-input {
@@ -1270,18 +838,8 @@ onBeforeUnmount(() => {
 }
 
 .new-task-form {
-  margin-top: 16px;
   padding: 12px;
-  border-top: 1px solid #e9ecef;
   animation: slideDown 0.3s ease;
-}
-
-/* header */
-.new-task-form-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
 }
 
 .close-form-btn {
@@ -1296,7 +854,6 @@ onBeforeUnmount(() => {
   color: #2f80ed;
 }
 
-/* input clean style */
 .form-input-clean {
   flex: 1;
   border: none;
@@ -1311,7 +868,6 @@ onBeforeUnmount(() => {
   border-color: #2f80ed;
 }
 
-/* textarea clean */
 .form-textarea-clean {
   width: 100%;
   border: none;
@@ -1327,7 +883,6 @@ onBeforeUnmount(() => {
   border-color: #2f80ed;
 }
 
-/* date */
 .form-date-clean {
   border: 1px solid #4f4f4f;
   border-radius: 8px;
@@ -1357,18 +912,6 @@ onBeforeUnmount(() => {
   cursor: pointer;
   font-size: 13px;
   color: #666;
-}
-
-.editable-note {
-  cursor: pointer;
-  transition: background 0.2s;
-  padding: 4px 8px;
-  border-radius: 4px;
-  margin: -4px -8px;
-}
-
-.editable-note:hover {
-  background: #e9ecef;
 }
 
 .note-edit-input {

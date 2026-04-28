@@ -89,6 +89,7 @@
       </div>
     </div>
 
+    <!-- Detail Chat View -->
     <div v-else class="chat-detail">
       <div class="chat-header">
         <button class="back-btn" @click="goBack">
@@ -115,7 +116,7 @@
       </div>
 
       <div class="chat-messages">
-        <template v-for="(item, idx) in groupedMessages" :key="idx">
+        <template v-for="(item, idx) in groupedMessages" :key="item.id || idx">
           <div v-if="item.type === 'date'" class="date-divider">
             <span>{{ item.label }}</span>
           </div>
@@ -136,10 +137,15 @@
               v-if="
                 selectedChat?.type === 'group' &&
                 !item.isMe &&
-                shouldShowSenderName(idx)
+                shouldShowSenderName(item, groupedMessages[idx - 1])
               "
               class="sender-name-above"
-              :style="{ color: getSenderNameColor(item.sender) }"
+              :class="{
+                'sender-name-mary': item.sender === 'Mary Hilda',
+                'sender-name-cameron': item.sender === 'Cameron Philips',
+                'sender-name-ellen': item.sender === 'Ellen',
+                'sender-name-obaidullah': item.sender === 'Obaidullah Amarkhil',
+              }"
             >
               {{ item.sender }}
             </span>
@@ -151,26 +157,7 @@
               <button
                 v-if="item.isMe"
                 class="message-menu-btn"
-                @click.stop="openMessageMenu(idx)"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="5" r="2" fill="currentColor" />
-                  <circle cx="12" cy="12" r="2" fill="currentColor" />
-                  <circle cx="12" cy="19" r="2" fill="currentColor" />
-                </svg>
-              </button>
-
-              <div class="message-bubble">
-                <div class="bubble-content" :style="getBubbleStyle(item)">
-                  <p class="bubble-text">{{ item.text }}</p>
-                  <span class="bubble-time">{{ item.time }}</span>
-                </div>
-              </div>
-
-              <button
-                v-if="!item.isMe"
-                class="message-menu-btn"
-                @click.stop="openMessageMenu(idx)"
+                @click.stop="openMessageMenu(item.id)"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                   <circle cx="12" cy="5" r="2" fill="currentColor" />
@@ -180,20 +167,77 @@
               </button>
 
               <div
-                v-if="showMenuForMessage === idx"
+                class="message-bubble"
+                :class="{
+                  'my-bubble': item.isMe,
+                  'other-bubble': !item.isMe,
+                  'bubble-mary': !item.isMe && item.sender === 'Mary Hilda',
+                  'bubble-cameron':
+                    !item.isMe && item.sender === 'Cameron Philips',
+                  'bubble-ellen': !item.isMe && item.sender === 'Ellen',
+                  'bubble-obaidullah':
+                    !item.isMe && item.sender === 'Obaidullah Amarkhil',
+                }"
+              >
+                <div v-if="item.replyTo" class="reply-quote">
+                  <div class="quote-header">
+                    <span class="quote-sender">{{ item.replyTo.sender }}</span>
+                  </div>
+                  <p class="quote-text">{{ item.replyTo.text }}</p>
+                </div>
+
+                <div class="bubble-content">
+                  <p class="bubble-text">{{ item.text }}</p>
+                  <span class="bubble-time">{{ item.time }}</span>
+                </div>
+              </div>
+
+              <button
+                v-if="!item.isMe"
+                class="message-menu-btn"
+                @click.stop="openMessageMenu(item.id)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="5" r="2" fill="currentColor" />
+                  <circle cx="12" cy="12" r="2" fill="currentColor" />
+                  <circle cx="12" cy="19" r="2" fill="currentColor" />
+                </svg>
+              </button>
+
+              <div
+                v-if="showMenuForMessage === item.id"
                 class="message-popup-menu"
                 :class="{ 'menu-right': item.isMe, 'menu-left': !item.isMe }"
               >
                 <template v-if="item.isMe">
-                  <button class="menu-item" @click="editMessage(idx)">
+                  <button class="menu-item menu-edit" @click="editMessage(idx)">
                     Edit
                   </button>
-                  <button class="menu-item" @click="deleteMessage(idx)">
+                  <button
+                    class="menu-item menu-delete"
+                    @click="deleteMessage(idx)"
+                  >
                     Delete
                   </button>
                 </template>
+
                 <template v-else>
-                  <button class="menu-item" @click="deleteOtherMessage(idx)">
+                  <button
+                    class="menu-item menu-reply"
+                    @click="startReply(item.id)"
+                  >
+                    Reply
+                  </button>
+                  <button
+                    class="menu-item menu-share"
+                    @click="shareMessage(item.id)"
+                  >
+                    Share
+                  </button>
+                  <button
+                    class="menu-item menu-delete"
+                    @click="deleteOtherMessage(item.id)"
+                  >
                     Delete
                   </button>
                 </template>
@@ -235,6 +279,19 @@
       </div>
 
       <div class="chat-input-wrapper">
+        <div v-if="replyingTo" class="reply-preview">
+          <div class="reply-content">
+            <div class="reply-header">
+              <span class="reply-sender"
+                >Replying to {{ replyingTo.sender }}</span
+              >
+              <button class="cancel-reply-btn" @click="cancelReply">
+                <i class="bi bi-x"></i>
+              </button>
+            </div>
+            <p class="reply-text">{{ replyingTo.text }}</p>
+          </div>
+        </div>
         <div class="chat-input-box">
           <input
             type="text"
@@ -253,6 +310,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 
+// Mock data for messages and chat details
 const messages = ref([
   {
     id: 1,
@@ -305,9 +363,12 @@ const messages = ref([
   },
 ]);
 
+let idCounter = 1;
+// Mock chat messages for each conversation
 const chatData = {
   1: [
     {
+      id: idCounter++,
       text: "Please check this out!",
       time: "19:10",
       date: "2024-06-01",
@@ -317,6 +378,7 @@ const chatData = {
   ],
   2: [
     {
+      id: idCounter++,
       text: "Hey, please read.",
       time: "10:45",
       date: "2024-06-02",
@@ -326,6 +388,7 @@ const chatData = {
   ],
   3: [
     {
+      id: idCounter++,
       text: "I understand your initial concerns and thats very valid, Elizabeth. But you need to finish your task first.",
       time: "12:19",
       date: "2024-06-01",
@@ -335,6 +398,7 @@ const chatData = {
   ],
   4: [
     {
+      id: idCounter++,
       text: "Just Fill me in for his updates yea?",
       time: "19:32",
       date: "2024-06-08",
@@ -342,6 +406,7 @@ const chatData = {
       isMe: false,
     },
     {
+        id: idCounter++,
       text: "No worrries. It will be completed ASAP. I've asked him yesterday.",
       time: "19:32",
       date: "2024-06-08",
@@ -349,6 +414,7 @@ const chatData = {
       isMe: true,
     },
     {
+      id: idCounter++,
       text: "Hello Obaidullah, I will be your case advisor for case #029290. I have assigned some homework for you to fill. Please keep up with the due dates. Should you have any questions, you can message me anytime. Thanks.",
       time: "19:32",
       date: "2024-06-09",
@@ -356,6 +422,7 @@ const chatData = {
       isMe: false,
     },
     {
+      id: idCounter++,
       text: "Please contact Mary for questions regarding the case because she will be managing your forms from now on! Thanks Mary.",
       time: "19:35",
       date: "2024-06-09",
@@ -363,6 +430,7 @@ const chatData = {
       isMe: true,
     },
     {
+      id: idCounter++,
       text: "Sure thing, Claren.",
       time: "19:32",
       date: "2024-06-09",
@@ -370,6 +438,7 @@ const chatData = {
       isMe: false,
     },
     {
+      id: idCounter++,
       text: "Morning. I'll try to do them. Thanks",
       time: "19:32",
       date: "2024-06-09",
@@ -379,6 +448,7 @@ const chatData = {
   ],
   5: [
     {
+      id: idCounter++,
       text: "Hey there! Welcome to your inbox! Contact us for more information and help about anything! We'll send you a response as soon as possible",
       time: "12:19",
       date: "2024-06-01",
@@ -386,6 +456,7 @@ const chatData = {
       isMe: false,
     },
     {
+      id: idCounter++,
       text: "Hi, I need help with something, can you help me?",
       time: "12:20",
       date: "2024-06-01",
@@ -395,37 +466,12 @@ const chatData = {
   ],
 };
 
-const getBubbleStyle = (msg) => {
-  if (msg.isMe) {
-    return { backgroundColor: "#EEDCFF", color: "white" };
-  }
-  if (selectedChat.value?.type === "group") {
-    const colors = {
-      "Mary Hilda": "#FCEED3",
-      "Cameron Philips": "#E8FDE8",
-      Ellen: "#FDE8E8",
-      "Obaidullah Amarkhil": "#D2F2EA",
-    };
-    return { backgroundColor: colors[msg.sender] || "#F8F8F8", color: "#333" };
-  }
-  return { backgroundColor: "#F8F8F8", color: "#333" };
-};
-
-const getSenderNameColor = (sender) => {
-  const colors = {
-    "Mary Hilda": "#D4A373",
-    "Cameron Philips": "#2E8B57",
-    Ellen: "#E76F51",
-    "Obaidullah Amarkhil": "#43B78D",
-  };
-  return colors[sender] || "#F8F8F8";
-};
-
 const showMenuForMessage = ref(null);
 const showChatDetail = ref(false);
 const selectedChat = ref(null);
 const chatMessages = ref([]);
 const newMessage = ref("");
+const replyingTo = ref(null);
 
 const openChatDetail = (chat) => {
   const index = messages.value.findIndex((m) => m.id === chat.id);
@@ -457,28 +503,33 @@ const sendMessage = () => {
     .padStart(2, "0")}`;
   const date = now.toISOString().split("T")[0];
 
-  chatMessages.value.push({
+  const newMsg = {
+    id: Date.now(),
     text: newMessage.value,
     time: time,
     date: date,
     sender: "You",
     isMe: true,
-  });
+  };
+
+  if (replyingTo.value) {
+    newMsg.replyTo = {
+      sender: replyingTo.value.sender,
+      text: replyingTo.value.text,
+    };
+  }
+
+  chatMessages.value.push(newMsg);
 
   if (selectedChat.value) {
     if (!chatData[selectedChat.value.id]) {
       chatData[selectedChat.value.id] = [];
     }
-    chatData[selectedChat.value.id].push({
-      text: newMessage.value,
-      time: time,
-      date: date,
-      sender: "You",
-      isMe: true,
-    });
+    chatData[selectedChat.value.id].push(newMsg);
   }
 
   newMessage.value = "";
+  replyingTo.value = null;
 
   scrollToBottom();
 };
@@ -496,12 +547,9 @@ const formatDateLabel = (dateStr) => {
   return formatted;
 };
 
-const shouldShowSenderName = (index) => {
-  if (index === 0) return true;
-  const currentItem = chatMessages.value[index];
-  const prevItem = chatMessages.value[index - 1];
-  if (!currentItem || !prevItem) return true;
-  return prevItem.sender !== currentItem.sender;
+const shouldShowSenderName = (currentMsg, prevMsg) => {
+  if (!prevMsg) return true;
+  return prevMsg.sender !== currentMsg.sender;
 };
 
 const groupedMessages = computed(() => {
@@ -537,8 +585,8 @@ const groupedMessages = computed(() => {
   return result;
 });
 
-const openMessageMenu = (index) => {
-  showMenuForMessage.value = showMenuForMessage.value === index ? null : index;
+const openMessageMenu = (messageId) => {
+ showMenuForMessage.value = showMenuForMessage.value === messageId ? null : messageId;
 };
 
 const editMessage = (index) => {
@@ -552,7 +600,7 @@ const editMessage = (index) => {
         (m) =>
           m.text === message.text &&
           m.time === message.time &&
-          m.sender === message.sender
+          m.sender === message.sender,
       );
       if (originalIndex !== -1) {
         chatData[selectedChat.value.id][originalIndex].text = newText.trim();
@@ -572,7 +620,7 @@ const deleteMessage = (index) => {
         (m) =>
           m.text === deletedMessage.text &&
           m.time === deletedMessage.time &&
-          m.sender === deletedMessage.sender
+          m.sender === deletedMessage.sender,
       );
       if (originalIndex !== -1) {
         chatData[selectedChat.value.id].splice(originalIndex, 1);
@@ -582,9 +630,39 @@ const deleteMessage = (index) => {
   showMenuForMessage.value = null;
 };
 
-const deleteOtherMessage = (index) => {
-  if (confirm("Hapus pesan ini dari tampilan Anda?")) {
-    chatMessages.value.splice(index, 1);
+const startReply = (messageId) => {
+  const message = chatMessages.value.find((m) => m.id === messageId);
+  if (message) {
+    replyingTo.value = {
+      id: message.id,
+      sender: message.sender,
+      text: message.text,
+    };
+    showMenuForMessage.value = null;
+
+    const input = document.querySelector(".chat-input");
+    if (input) input.focus();
+  }
+};
+
+const cancelReply = () => {
+  replyingTo.value = null;
+};
+
+const deleteOtherMessage = (messageId) => {
+  if (confirm("Are you sure you want to delete this message?")) {
+    const index = chatMessages.value.findIndex(m => m.id === messageId);
+    if (index !== -1) {
+      chatMessages.value.splice(index, 1);
+    }
+  }
+  showMenuForMessage.value = null;
+};
+
+const shareMessage = (messageId) => {
+  const message = chatMessages.value.find(m => m.id === messageId);
+  if (message) {
+    alert(`Sharing message: "${message.text}" from ${message.sender}`);
   }
   showMenuForMessage.value = null;
 };
@@ -600,7 +678,7 @@ const scrollToBottom = () => {
 
 const showConnectingStatus = ref(true);
 const statusMessage = ref(
-  "Please wait while we connect you with one of our team ..."
+  "Please wait while we connect you with one of our team ...",
 );
 
 const handleClickOutside = (e) => {
@@ -662,6 +740,7 @@ onBeforeUnmount(() => {
 .message-item {
   display: flex;
   gap: 12px;
+  cursor: pointer;
   padding: 12px 0;
 }
 
@@ -753,9 +832,10 @@ onBeforeUnmount(() => {
 }
 
 .title {
+  font-family: "Lato", sans-serif;
   font-weight: 600;
   color: #2f80ed;
-  font-size: 14px;
+  font-size: 16px;
   flex: 1;
   word-break: break-word;
   white-space: normal;
@@ -774,7 +854,8 @@ onBeforeUnmount(() => {
 
 .sender-name-large {
   font-weight: 600;
-  font-size: 14px;
+  font-family: "Lato", sans-serif;
+  font-size: 16px;
   color: #2f80ed;
 }
 
@@ -814,16 +895,18 @@ onBeforeUnmount(() => {
 
 .sender-name {
   font-weight: 500;
-  color: #333;
-  font-size: 13px;
+  font-family: "Lato", sans-serif;
+  color: #4f4f4f;
+  font-size: 14px;
   margin-bottom: 2px;
 }
 
 .message-preview {
-  color: #4f4f4f;
+  color: #828282;
   font-size: 13px;
   line-height: 1.4;
   word-break: break-word;
+  cursor: pointer;
   white-space: normal;
 }
 
@@ -842,6 +925,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 70vh;
   max-height: 600px;
+  cursor: pointer;
 }
 
 .chat-header {
@@ -897,6 +981,19 @@ onBeforeUnmount(() => {
   max-height: calc(70vh - 120px);
 }
 
+.menu-edit {
+  color: #2f80ed;
+}
+
+.menu-edit:hover,
+.menu-delete:hover {
+  font-weight: 600;
+}
+
+.menu-delete {
+  color: #ff4444;
+}
+
 .message-wrapper {
   display: flex;
   flex-direction: column;
@@ -915,7 +1012,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 4px;
-  margin-left: 8px;
 }
 
 .message-bubble {
@@ -925,7 +1021,7 @@ onBeforeUnmount(() => {
 
 .bubble-content {
   padding: 10px 14px;
-  border-radius: 18px;
+  border-radius: 5px;
   position: relative;
 }
 
@@ -944,6 +1040,46 @@ onBeforeUnmount(() => {
   margin-top: 4px;
   text-align: right;
   color: #4f4f4f;
+}
+
+.my-bubble .bubble-content {
+  background-color: #eedcff;
+}
+
+.other-bubble .bubble-content {
+  background-color: #f8f8f8;
+}
+
+.bubble-mary .bubble-content {
+  background-color: #fceed3;
+}
+
+.bubble-cameron .bubble-content {
+  background-color: #e8fde8;
+}
+
+.bubble-ellen .bubble-content {
+  background-color: #fde8e8;
+}
+
+.bubble-obaidullah .bubble-content {
+  background-color: #d2f2ea;
+}
+
+.sender-name-mary {
+  color: #d4a373;
+}
+
+.sender-name-cameron {
+  color: #2e8b57;
+}
+
+.sender-name-ellen {
+  color: #e76f51;
+}
+
+.sender-name-obaidullah {
+  color: #43b78d;
 }
 
 .chat-input-wrapper {
@@ -1146,14 +1282,9 @@ onBeforeUnmount(() => {
   border: none;
   background: white;
   cursor: pointer;
-  font-size: 13px;
-  color: #333;
+  font-size: 15px;
   text-align: left;
   transition: background 0.2s;
-}
-
-.menu-item:hover {
-  background: #f5f5f5;
 }
 
 .menu-item:first-child {
@@ -1184,5 +1315,75 @@ onBeforeUnmount(() => {
   color: #4f4f4f;
   line-height: 1.4;
   flex: 1;
+}
+
+.reply-preview {
+  background: #f5f5f5;
+  border-left: 3px solid #2f80ed;
+  border-radius: 8px;
+  padding: 8px 12px 12px ;
+  margin-bottom: 12px;
+  max-width: 29.4rem;
+}
+
+.reply-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.reply-sender {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f80ed;
+}
+
+.reply-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: #999;
+}
+
+.reply-text {
+  font-size: 12px;
+  color: #666;
+  margin: 0;
+  word-break: break-word;
+}
+
+.reply-quote {
+  background: rgba(0, 0, 0, 0.05);
+  border-left: 3px solid #2f80ed;
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.quote-sender {
+  font-size: 11px;
+  font-weight: 600;
+  color: #2f80ed;
+}
+
+.quote-text {
+  font-size: 11px;
+  color: #666;
+  margin: 2px 0 0 0;
+  word-break: break-word;
+}
+
+.menu-reply {
+  color: #2f80ed;
+}
+
+.cancel-reply-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 20px;
+  color: #999;
 }
 </style>
